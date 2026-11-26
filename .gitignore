@@ -1,0 +1,8 @@
+# 빌드 결과물은 저장소가 아니라 GitHub Releases에 올립니다
+dist/
+*.exe
+
+# 개인 설정·비밀번호가 들어갈 수 있는 파일은 절대 올리지 않기
+settings.ini
+*.ini
+selftest*.txt
