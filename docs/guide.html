@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>JBEdu 자동 로그인 사용설명서</title>
+<style>
+  @page { size: A4; margin: 9mm 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Malgun Gothic", sans-serif; color: #1b2333; margin: 0; font-size: 9.8pt; line-height: 1.4; }
+  header { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #1f55dd; padding-bottom: 10px; }
+  header img { width: 56px; height: 56px; }
+  h1 { margin: 0; font-size: 20pt; color: #163fc4; }
+  header p { margin: 0; color: #55607a; }
+  h2 { font-size: 12.5pt; color: #163fc4; margin: 10px 0 4px; }
+  .cols { display: flex; gap: 18px; align-items: flex-start; }
+  .cols img { width: 50mm; border: 1px solid #c9d2e6; border-radius: 6px; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #c9d2e6; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #eaf0ff; }
+  .note { background: #fff6dd; border-left: 4px solid #ffc52e; padding: 8px 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <div>
+    <h1>JBEdu 자동 로그인</h1>
+    <p>컴퓨터를 켜면 JBEdu 메신저+에 자동으로 로그인해 주는 작은 프로그램</p>
+  </div>
+</header>
+
+<h2>처음 한 번만 설정하기</h2>
+<div class="cols">
+  <ol>
+    <li>내려받은 압축 파일을 오른쪽 클릭 → <b>압축 풀기</b></li>
+    <li><b>JBEdu_AutoLogin.exe</b> 를 더블클릭<br>"Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b></li>
+    <li>JBEdu 메신저 로그인 창에서 <b>본인 인증서를 불러와</b> 한 번 직접 로그인해 두기</li>
+    <li>설정 창에 <b>내 인증서 비밀번호</b>를 입력</li>
+    <li>아래 세 항목을 확인<br>· 컴퓨터를 켜면 자동으로 로그인하기<br>· 절전·잠금 해제 때도 자동으로 로그인하기<br>· 시작 메뉴에 바로가기 만들기</li>
+    <li><b>저장</b> 누르기. 끝!</li>
+  </ol>
+  <img src="settings.png" alt="설정 창">
+</div>
+
+<h2>절전에서 깨어날 때</h2>
+<ul><li>절전·잠금 해제 후 약 3분 동안 지켜보다가 <b>로그아웃되어 있을 때만</b> 다시 로그인합니다. 메신저 창을 숨겨 두었다면 한 번 나타날 수 있습니다.</li></ul>
+
+<h2>직접 눌러서 로그인하기</h2>
+<ul>
+  <li>시작 메뉴에서 <b>JBEdu 자동 로그인</b> 을 누릅니다.</li>
+  <li>작업표시줄에 고정: 시작 버튼 → "JBEdu 자동 로그인" 검색 → 오른쪽 클릭 → <b>작업 표시줄에 고정</b></li>
+  <li>마우스가 저절로 메신저 창으로 옮겨 가 로그인합니다. 몇 초 동안 <b>클릭과 키보드가 잠깐 막히며</b>, 다른 창이 앞에 뜨면 입력을 멈춥니다.</li>
+</ul>
+
+<h2>비밀번호 바꾸기 · 지우기</h2>
+<ul>
+  <li>시작 메뉴의 <b>JBEdu 자동 로그인 설정</b> (또는 Shift를 누른 채 실행)</li>
+  <li>인증서를 갱신하거나 비밀번호를 바꿨다면, 메신저에서 새 인증서를 불러온 뒤 여기서 새 비밀번호를 저장합니다.</li>
+  <li><b>모두 지우기</b> 를 누르면 저장된 비밀번호·설정·바로가기가 삭제됩니다.</li>
+</ul>
+
+<h2>잘 안 될 때</h2>
+<table>
+  <tr><th>증상</th><th>해결</th></tr>
+  <tr><td>비밀번호가 다른 칸에 들어가요</td><td>설정에서 <b>Tab 키 누르는 횟수</b>를 바꿔 보세요. (기본 9)</td></tr>
+  <tr><td>메신저 실행 파일을 못 찾아요</td><td>설정에서 <b>찾기...</b> 로 Launcher.exe 를 고릅니다.</td></tr>
+  <tr><td>저장된 비밀번호를 읽을 수 없대요</td><td>다른 PC나 다른 계정에서 저장한 경우입니다. 다시 입력하세요.</td></tr>
+  <tr><td>백신이 막아요</td><td>이런 방식의 프로그램은 오탐이 있을 수 있습니다. 출처를 확인하고 예외로 등록하세요.</td></tr>
+</table>
+
+<div class="note">
+  <b>꼭 읽어 주세요.</b> 비밀번호는 이 컴퓨터의 내 Windows 계정에서만 풀리도록 암호화되어 저장됩니다.
+  여러 사람이 같은 계정을 쓰는 <b>공용 PC에서는 사용하지 마세요.</b>
+  학교·교육청 정보보안 지침을 확인한 뒤 사용하시고, JBEdu 메신저의 공식 프로그램이 아닙니다.
+</div>
+</body>
+</html>

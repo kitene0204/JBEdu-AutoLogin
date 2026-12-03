@@ -1,4 +1,4 @@
-# JBEdu 자동 로그인 빌드 스크립트
+﻿# JBEdu 자동 로그인 빌드 스크립트
 # AutoHotkey v1.1(Ahk2Exe 포함)이 설치되어 있어야 합니다.
 # 결과물: dist\JBEdu_AutoLogin.exe  (GitHub에는 올리지 말고 Releases에 첨부)
 

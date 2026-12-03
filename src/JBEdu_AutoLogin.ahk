@@ -5,6 +5,9 @@
 ;    (이 컴퓨터의 같은 Windows 계정에서만 풀 수 있음)
 ;  - 처음 실행하거나 Shift를 누른 채 실행하면 설정 창이 열립니다.
 ;  AutoHotkey v1.1 (Unicode)
+;
+;  ★ 이 파일에 비밀번호를 적지 마세요. ★
+;    JBEdu_AutoLogin.exe 를 실행하면 뜨는 설정 창에 입력하면 됩니다.
 ; ============================================================
 ;@Ahk2Exe-SetMainIcon icon.ico
 ;@Ahk2Exe-SetName JBEdu 자동 로그인
@@ -13,7 +16,7 @@
 ;@Ahk2Exe-SetCopyright 배포용 (비밀번호 미포함)
 
 #NoEnv
-#SingleInstance Force
+#SingleInstance Off
 SetWorkingDir %A_ScriptDir%
 
 global AppName      := "JBEdu 자동 로그인"
@@ -27,6 +30,7 @@ global MenuSetLnk   := A_Programs "\JBEdu 자동 로그인 설정.lnk"
 global DefLauncher  := "C:\Program Files (x86)\JBEdu Messenger+\Launcher.exe"
 global LoginTitle   := "JBEdu Messenger+"
 global MessengerExe := "AtMessengerMobileEdition.exe"
+global WakeTask     := "JBEdu 자동 로그인 절전해제 (" A_UserName ")"
 
 ; ---------- 시작 ----------
 mode := ""
@@ -34,6 +38,8 @@ for _, a in A_Args
 {
     if (a = "/setup")
         mode := "setup"
+    else if (a = "/wake")
+        mode := "wake"
     else if (a = "/selftest")
         mode := "selftest"
 }
@@ -45,13 +51,21 @@ if (mode = "selftest")
 }
 
 cfg := LoadConfig()
+if (mode = "wake")
+{
+    ; 절전·잠금 해제 때 실행: 설정이 없으면 조용히 끝냄
+    if (cfg.enc != "" && OnlyOneRun())
+        DoWake()
+    ExitApp
+}
 if (mode = "setup" || GetKeyState("Shift", "P") || cfg.enc = "")
 {
     ShowSettings(cfg.enc = "")
     return
 }
 
-DoLogin()
+if OnlyOneRun()
+    DoLogin()
 ExitApp
 
 ; ============================================================
@@ -65,6 +79,7 @@ DoLogin()
     {
         MsgBox, 48, %AppName%, % "JBEdu 메신저 실행 파일을 찾지 못했습니다.`n`n" cfg.launcher "`n`n설정 창에서 위치를 지정해 주세요."
         ShowSettings(false)
+        WinWaitClose, ahk_id %SetHwnd%
         return
     }
 
@@ -81,15 +96,17 @@ DoLogin()
     {
         MsgBox, 48, %AppName%, 저장된 비밀번호를 읽을 수 없습니다.`n(다른 컴퓨터나 다른 Windows 계정에서 저장한 경우)`n`n설정 창에서 비밀번호를 다시 입력해 주세요.
         ShowSettings(false)
+        WinWaitClose, ahk_id %SetHwnd%
         return
     }
 
     SplitPath, % cfg.launcher, , launcherDir
     Run, % """" cfg.launcher """", %launcherDir%
 
-    ; 로그인 창이 뜨고 앞으로 올 때까지 기다리기
+    ; 로그인 창이 뜰 때까지 기다리기
     SetTitleMatchMode, 3
-    WinWait, %LoginTitle%, , % cfg.timeout
+    loginWin := LoginTitle " ahk_exe " MessengerExe
+    WinWait, %loginWin%, , % cfg.timeout
     if ErrorLevel
     {
         pw := ""
@@ -97,58 +114,134 @@ DoLogin()
         Sleep, 5000
         return
     }
-    WinActivate, %LoginTitle%
-    WinWaitActive, %LoginTitle%, , 10
-    if ErrorLevel
+
+    ; 이미 로그인된 메신저라면 퀵 메뉴가 나타날 시간을 줌
+    Sleep, % (cfg.delay < 5000 ? 5000 : cfg.delay)
+
+    ; 안전장치: 그사이 로그인이 끝났으면 입력하지 않음
+    if IsLoggedIn()
     {
         pw := ""
         return
     }
 
-    Sleep, % cfg.delay
-
-    ; 안전장치: 그사이 로그인이 끝났거나 다른 창으로 바뀌었으면 입력하지 않음
-    if (IsLoggedIn() || !WinActive(LoginTitle))
-    {
-        pw := ""
-        return
-    }
-
-    tabs := cfg.tabs
-    Send, {Tab %tabs%}
-    Sleep, 500
-
-    if !WinActive(LoginTitle)
-    {
-        pw := ""
-        return
-    }
-    SendRaw, %pw%
+    TrayTip, %AppName%, 마우스를 메신저 창으로 옮겨 로그인합니다. 잠깐만 기다려 주세요., 3
+    result := SafeLogin(loginWin, pw, cfg.tabs, tabbed)
     pw := ""
-    Sleep, 500
-    if WinActive(LoginTitle)
-        Send, {Enter}
+    if (result != "OK")
+        MsgBox, 48, %AppName%, % "자동 로그인을 멈췄습니다.`n(" result ")`n`n메신저에서 직접 로그인하거나, 메신저를 닫고 다시 실행해 주세요."
 }
 
-; 로그인이 끝난 메신저에만 생기는 창이 있으면 '이미 로그인됨'으로 봄
+; 화면에 퀵 메뉴가 보이면 '이미 로그인됨'으로 봄
 IsLoggedIn()
 {
     prevHidden := A_DetectHiddenWindows
     prevMode := A_TitleMatchMode
-    DetectHiddenWindows, On
+    DetectHiddenWindows, Off
     SetTitleMatchMode, 3
-    found := false
-    for _, t in ["쪽지쓰기", "챗봇", "@Messenger7 Quick Menu"]
-    {
-        if WinExist(t " ahk_exe " MessengerExe)
-        {
-            found := true
-            break
-        }
-    }
+    found := WinExist("@Messenger7 Quick Menu ahk_exe " MessengerExe) ? true : false
     DetectHiddenWindows, %prevHidden%
     SetTitleMatchMode, %prevMode%
     return found
+}
+
+; 로그인 동작은 한 번에 하나만
+OnlyOneRun()
+{
+    static handle := 0
+    handle := DllCall("CreateMutex", "Ptr", 0, "Int", 0, "Str", "Local\JBEdu_AutoLogin_Run", "Ptr")
+    return (A_LastError != 183)
+}
+
+; ============================================================
+;  절전·잠금 해제 때: 약 3분 동안 지켜보다가 로그아웃되어 있으면 로그인
+; ============================================================
+DoWake()
+{
+    cfg := LoadConfig()
+    if !FileExist(cfg.launcher)
+        return
+    SetTitleMatchMode, 3
+    loginWin := LoginTitle " ahk_exe " MessengerExe
+    SplitPath, % cfg.launcher, , launcherDir
+    Sleep, 15000
+    endAt := A_TickCount + 180000
+    launched := false
+    while (A_TickCount < endAt)
+    {
+        if !IsLoggedIn()
+        {
+            if !launched
+            {
+                Run, % """" cfg.launcher """", %launcherDir%
+                launched := true
+                Sleep, 5000
+                continue
+            }
+            if WinExist(loginWin)
+            {
+                Sleep, 3000
+                if !IsLoggedIn()
+                {
+                    pw := DpapiDecrypt(cfg.enc)
+                    if (pw = "")
+                        return
+                    result := SafeLogin(loginWin, pw, cfg.tabs, tabbed)
+                    pw := ""
+                    ; Tab 을 이미 보냈으면 칸 위치가 달라졌으므로 다시 입력하지 않음
+                    if (result = "OK" || tabbed)
+                        return
+                }
+            }
+        }
+        Sleep, 5000
+    }
+}
+
+; ============================================================
+;  절전·잠금 해제 때 실행되도록 작업 스케줄러에 등록 / 해제
+; ============================================================
+SetWakeTask(enable, exe)
+{
+    RunWait, % "schtasks.exe /Query /TN """ WakeTask """", , Hide UseErrorLevel
+    exists := (ErrorLevel = 0)
+    if !enable
+    {
+        if exists
+        {
+            RunWait, % "schtasks.exe /Delete /TN """ WakeTask """ /F", , Hide UseErrorLevel
+            return (ErrorLevel = 0)
+        }
+        return true
+    }
+    EnvGet, domain, USERDOMAIN
+    user := XmlText(domain "\" A_UserName)
+    query := "<QueryList><Query Id=""0"" Path=""System""><Select Path=""System"">*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]</Select></Query></QueryList>"
+    xml := "<?xml version=""1.0"" encoding=""UTF-16""?>`n"
+    xml .= "<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">`n"
+    xml .= "<Triggers>`n"
+    xml .= "<EventTrigger><Enabled>true</Enabled><Subscription>" XmlText(query) "</Subscription></EventTrigger>`n"
+    xml .= "<SessionStateChangeTrigger><Enabled>true</Enabled><StateChange>SessionUnlock</StateChange><UserId>" user "</UserId></SessionStateChangeTrigger>`n"
+    xml .= "</Triggers>`n"
+    xml .= "<Principals><Principal id=""Author""><UserId>" user "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>`n"
+    xml .= "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT5M</ExecutionTimeLimit><Priority>4</Priority></Settings>`n"
+    xml .= "<Actions Context=""Author""><Exec><Command>" XmlText(exe) "</Command><Arguments>/wake</Arguments></Exec></Actions>`n"
+    xml .= "</Task>`n"
+    file := A_Temp "\jbedu_wake_task.xml"
+    FileDelete, %file%
+    FileAppend, %xml%, %file%, UTF-16
+    RunWait, % "schtasks.exe /Create /TN """ WakeTask """ /XML """ file """ /F", , Hide UseErrorLevel
+    ok := (ErrorLevel = 0)
+    FileDelete, %file%
+    return ok
+}
+
+XmlText(s)
+{
+    StringReplace, s, s, &, &amp;, All
+    StringReplace, s, s, <, &lt;, All
+    StringReplace, s, s, >, &gt;, All
+    return s
 }
 
 ; ============================================================
@@ -161,13 +254,14 @@ LoadConfig()
     IniRead, launcher, %CfgFile%, Login, Launcher, %DefLauncher%
     IniRead, delay, %CfgFile%, Login, DelayMs, 2000
     IniRead, timeout, %CfgFile%, Login, TimeoutSec, 60
+    IniRead, wake, %CfgFile%, Login, WakeLogin, 1
     if tabs is not integer
         tabs := 9
     if delay is not integer
         delay := 2000
     if timeout is not integer
         timeout := 60
-    return {enc: Trim(enc), tabs: tabs, launcher: launcher, delay: delay, timeout: timeout}
+    return {enc: Trim(enc), tabs: tabs, launcher: launcher, delay: delay, timeout: timeout, wake: (wake = 0 ? 0 : 1)}
 }
 
 ; ============================================================
@@ -176,7 +270,7 @@ LoadConfig()
 ShowSettings(firstRun)
 {
     global
-    local cfg, chkStartup, chkMenu
+    local cfg, chkStartup, chkMenu, chkWake
     cfg := LoadConfig()
 
     Gui, Set:New, -MinimizeBox +HwndSetHwnd, %AppName% 설정
@@ -184,9 +278,9 @@ ShowSettings(firstRun)
     Gui, Set:Margin, 16, 14
 
     if (firstRun)
-        Gui, Set:Add, Text, w340 cNavy, 처음 사용하시는군요! JBEdu 메신저 비밀번호를 입력하고 저장을 눌러 주세요.
+        Gui, Set:Add, Text, w340 cNavy, 처음 사용하시는군요! 먼저 JBEdu 메신저에서 본인 인증서를 불러와 두고, 인증서 비밀번호를 입력한 뒤 저장을 눌러 주세요.
 
-    Gui, Set:Add, Text, xm, JBEdu 메신저 비밀번호
+    Gui, Set:Add, Text, xm, 내 인증서 비밀번호 (인증서는 본인 것을 불러와 두세요)
     Gui, Set:Add, Edit, xm w340 vSetPw Password
     Gui, Set:Font, s9 cGray
     Gui, Set:Add, Text, xm w340, % (cfg.enc != "" ? "비워 두면 지금 저장된 비밀번호를 그대로 씁니다." : "비밀번호는 이 컴퓨터의 내 Windows 계정에서만 풀리도록 암호화되어 저장됩니다.")
@@ -203,6 +297,8 @@ ShowSettings(firstRun)
     chkStartup := (FileExist(StartupLnk) || firstRun) ? 1 : 0
     chkMenu := (FileExist(MenuLnk) || firstRun) ? 1 : 0
     Gui, Set:Add, Checkbox, % "xm y+16 vSetStartup Checked" chkStartup, 컴퓨터를 켜면 자동으로 로그인하기
+    chkWake := cfg.wake
+    Gui, Set:Add, Checkbox, % "xm vSetWake Checked" chkWake, 절전·잠금 해제 때도 자동으로 로그인하기
     Gui, Set:Add, Checkbox, % "xm vSetMenu Checked" chkMenu, 시작 메뉴에 바로가기 만들기 (작업표시줄 고정용)
 
     Gui, Set:Add, Button, xm y+18 w108 Default gSetSave, 저장
@@ -242,6 +338,7 @@ SetRemove:
     MsgBox, 36, %AppName%, 저장된 비밀번호와 설정, 바로가기를 모두 지울까요?`n(프로그램 파일 자체는 남습니다.)
     IfMsgBox, No
         return
+    SetWakeTask(false, "")
     FileDelete, %StartupLnk%
     FileDelete, %MenuLnk%
     FileDelete, %MenuSetLnk%
@@ -256,7 +353,7 @@ SetGuiEscape:
 
 SaveSettings()
 {
-    global SetPw, SetTabs, SetLauncher, SetStartup, SetMenu
+    global SetPw, SetTabs, SetLauncher, SetStartup, SetMenu, SetWake
     Gui, Set:Submit, NoHide
     Gui, Set:+OwnDialogs
     cfg := LoadConfig()
@@ -296,7 +393,14 @@ SaveSettings()
         FileCopy, %A_ScriptFullPath%, %InstallExe%, 1
         if !ErrorLevel
             target := InstallExe
+        else if FileExist(InstallExe)
+        {
+            MsgBox, 48, %AppName%, 자동 로그인이 실행 중이라 프로그램을 바꾸지 못했습니다.`n3분 뒤에 다시 저장해 주세요.
+            return false
+        }
     }
+    else if (A_IsCompiled)
+        target := A_ScriptFullPath
     SplitPath, target, , targetDir
 
     if SetStartup
@@ -314,6 +418,10 @@ SaveSettings()
         FileDelete, %MenuLnk%
         FileDelete, %MenuSetLnk%
     }
+
+    IniWrite, % (SetWake ? 1 : 0), %CfgFile%, Login, WakeLogin
+    if !SetWakeTask(SetWake, target)
+        MsgBox, 48, %AppName%, 절전 해제 자동 로그인 설정을 바꾸지 못했습니다.`n(학교 PC 정책으로 막혀 있을 수 있습니다.) 다른 설정은 저장했습니다.
     return true
 }
 
@@ -408,3 +516,5 @@ SelfTest(outFile)
     FileDelete, %outFile%
     FileAppend, %res%, %outFile%, UTF-8
 }
+
+#Include %A_ScriptDir%\SafeInput.ahk
